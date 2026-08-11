@@ -1,0 +1,10 @@
+# Copia este archivo como "correo.properties" (mismo folder: src/java) y pon tus datos REALES.
+# correo.properties esta en .gitignore, asi que NUNCA se sube a GitHub.
+#
+# mail.user = tu correo de gmail
+# mail.password = tu CONTRASEÑA DE APLICACION (16 caracteres), generada en:
+#                 https://myaccount.google.com/apppasswords
+#                 NUNCA tu contraseña normal de Gmail.
+
+mail.user=tu_correo@gmail.com
+mail.password=xxxx xxxx xxxx xxxx

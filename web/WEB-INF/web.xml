@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app version="6.0" xmlns="https://jakarta.ee/xml/ns/jakartaee" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd">
+
+    <!-- Los servlets SAlumnos, SMaterias, SCalifs, SLogin y SIndex ya se
+         registran solos con la anotacion @WebServlet en su clase, no hace
+         falta declararlos aqui otra vez.
+
+         SIndex tiene urlPatterns = {"/SIndex", ""} -> el patron "" mapea
+         exactamente a la raiz del contexto, asi que el navegador SIEMPRE
+         entra por un Servlet, nunca directo a un .jsp. Por eso ya no hace
+         falta un <welcome-file-list> apuntando a index.jsp. -->
+
+</web-app>

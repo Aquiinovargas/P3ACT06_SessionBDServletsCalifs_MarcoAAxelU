@@ -1,0 +1,12 @@
+# NetBeans
+/build/
+/dist/
+/nbproject/private/
+
+# Credenciales
+src/java/correo.properties
+web/WEB-INF/classes/correo.properties
+
+# Archivos compilados
+*.class
+*.war

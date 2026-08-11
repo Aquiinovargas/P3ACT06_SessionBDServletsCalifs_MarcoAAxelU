@@ -1,0 +1,91 @@
+P3ACT6 - Sistema de calificaciones con Servlets (Marco Antonio de Aquino Vargas)
+==================================================================================
+
+NUEVO EN ESTA VERSION: roles (admin/maestro/estudiante), grupos (A, B, ...) y
+periodos por cuatrimestre (ej. "9no A - Mayo a Julio 2026"). Ver el detalle
+completo abajo, en "QUE CAMBIO Y POR QUE".
+
+PASOS PARA DEJARLO FUNCIONANDO EN FEDORA (NetBeans + Tomcat 10 + MariaDB/MySQL)
+--------------------------------------------------------------------------------
+
+1) BASE DE DATOS
+   Con MariaDB/MySQL corriendo, ejecuta el script completo (crea la BD,
+   el usuario de la app y las 5 tablas: usuario, alumno, materia, periodo,
+   calificacion, con los 17 alumnos y 3 materias de ejemplo ya cargados):
+
+       mysql -u root -p < bd_setup_completo.sql
+
+   Eso deja listo:
+     - Base de datos: cal_db
+     - Usuario MySQL de la app: appjsp / AppJsp2026*  (el que usa ConexionMySQL.java)
+     - Tablas: usuario, alumno, materia, periodo, calificacion
+
+2) CORREO (opcional, solo si vas a probar el registro de un alumno nuevo)
+   Copia src/java/correo.properties.example a src/java/correo.properties
+   y pon ahi tus credenciales SMTP reales. Si no lo configuras, el registro
+   de alumnos nuevos falla al enviar el codigo (pero el login del profesor
+   funciona igual, no depende del correo).
+
+3) ABRIR EN NETBEANS
+   Abre la carpeta del proyecto en NetBeans. Clean and Build (importante:
+   se agregaron varios archivos .java y .jsp nuevos). Run (F6): te va a
+   mandar a index.jsp, que te redirige a login_usuario.jsp.
+
+4) ENTRAR
+   Cuenta admin, ya viene creada y activa:
+       correo:      profesor@utrng.edu.mx
+       contraseña:  Admin2026*
+
+   Cuenta de ejemplo con rol maestro (ligada a las 3 materias de ejemplo):
+       correo:      maestro@utrng.edu.mx
+       contraseña:  Maestro2026*
+
+   Con la cuenta admin entras al Panel del Profesor y desde el menu de
+   arriba puedes ir a Alumnos, Materias, Periodos, Calificaciones y Usuarios.
+   Con la cuenta maestro entras a un panel mas chico que solo muestra tus
+   propias materias y las calificaciones que capturaste.
+
+5) GENERAR LAS CALIFICACIONES
+   En la pantalla de Calificaciones (o simplemente al entrar a ella) se
+   generan solas las filas que falten: una por cada alumno x materia CUYO
+   GRADO COINCIDA con el grado del periodo activo en el que esta ese alumno.
+   Por eso un alumno inscrito en el 9no A no obtiene fila para una materia
+   de 10mo, aunque esa materia ya exista en el sistema.
+
+QUE CAMBIO Y POR QUE
+---------------------
+   - 3 roles: admin, maestro, estudiante (antes solo admin/alumno).
+     * admin: acceso total (Alumnos, Materias, Periodos, Calificaciones, Usuarios).
+     * maestro: solo ve/captura calificaciones de SUS PROPIAS materias
+       (las que el admin le asigno en Materias).
+     * estudiante: solo ve su propia boleta (igual que antes, ahora con
+       columna de Periodo para poder ver su historial).
+   - Grupos (A, B, ...): ya no es un campo de texto libre en el alumno,
+     ahora es parte de un "periodo".
+   - Periodos (cuatrimestres): nueva pantalla "Periodos" (solo admin) para
+     crear cosas como "9no A - Mayo a Julio 2026", con su grado, grupo,
+     año y fechas. Cada alumno esta inscrito en un periodo. Como el periodo
+     NO se borra al pasar al siguiente cuatrimestre, se puede seguir viendo
+     el historial (ej. el 9no A del 2025) desde el filtro "Ver periodo" en
+     la pantalla de Calificaciones, aunque el alumno ya este en el 9no A
+     del 2026.
+   - Las materias ahora tienen un "grado" (9 o 10). Si un alumno esta en un
+     periodo de 9no, JAMAS se le puede asignar (ni se le genera sola) una
+     calificacion de una materia de 10mo, y viceversa. Esta regla se valida
+     tanto al generar los registros automaticos como al guardar un parcial
+     a mano, y el mensaje de error explica exactamente por que se bloqueo.
+
+ESTRUCTURA (coincide con el diagrama del pizarron, mas lo nuevo)
+------------------------------------------------------------------
+   index.jsp        -> decide a donde mandar segun la sesion (SIniciar/SIndex)
+   SLogin           -> reg_usuario.jsp / login_usuario.jsp / Usuarios.jsp
+   SAlumnos         -> alumno.jsp
+   SMaterias        -> materia.jsp
+   SPeriodos        -> periodo.jsp                (NUEVO)
+   SCalifs          -> califs.jsp
+   SPanel           -> PanelProfesor.jsp (admin) / PanelMaestro.jsp (maestro,
+                        NUEVO) / MisCalificaciones.jsp (estudiante)
+
+NOMENCLATURA DE ENTREGA
+------------------------
+   P3ACT6_SessionBDServletsCalifs_MarcoDeAquino.zip
