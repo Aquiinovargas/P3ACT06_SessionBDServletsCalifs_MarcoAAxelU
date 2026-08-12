@@ -1,163 +1,110 @@
 package control;
 
 import dao.DaoPeriodo;
-import java.io.IOException;
-import java.sql.Date;
+import dao.DaoCatalogos;
+import dao.DaoAlumno;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.sql.Date;
 import modelos.Periodo;
-import modelos.Periodos;
 
 @WebServlet(name = "SPeriodos", urlPatterns = {"/SPeriodos"})
-public class SPeriodos extends HttpServlet 
-{
+public class SPeriodos extends HttpServlet {
 
     private DaoPeriodo dao = new DaoPeriodo();
+    private DaoCatalogos daoCat = new DaoCatalogos();
+    private DaoAlumno daoAlumno = new DaoAlumno();
 
     protected void processRequest(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException 
-    {
+            throws ServletException, IOException {
 
         response.setContentType("text/html;charset=UTF-8");
-
+        String accion = request.getParameter("accion");
+        if (accion == null) accion = "";
         Periodo edit = null;
-        Periodos lista;
+        Integer verInscripcionesDe = null;
 
-        try 
-        {
-
-            String accion = request.getParameter("accion");
-
-            if (accion == null) 
-            {
-                accion = "";
+        try {
+            switch (accion) {
+                case "Editar" -> edit = dao.buscar(Integer.parseInt(request.getParameter("tfId")));
+                case "Agregar" -> {
+                    if (!dao.agregar(leerFormulario(request))) request.setAttribute("error", dao.getUltimoError());
+                }
+                case "Modificar" -> {
+                    int id = Integer.parseInt(request.getParameter("tfId"));
+                    if (!dao.modificar(id, leerFormulario(request))) request.setAttribute("error", dao.getUltimoError());
+                }
+                case "Eliminar" -> {
+                    if (!dao.eliminar(Integer.parseInt(request.getParameter("tfId"))))
+                        request.setAttribute("error", dao.getUltimoError());
+                }
+                case "VerInscripciones" -> verInscripcionesDe = Integer.parseInt(request.getParameter("tfIdPeriodo"));
+                case "Inscribir" -> {
+                    int nl = Integer.parseInt(request.getParameter("tfNL"));
+                    int idPeriodo = Integer.parseInt(request.getParameter("tfIdPeriodo"));
+                    if (!dao.inscribir(nl, idPeriodo)) request.setAttribute("error", dao.getUltimoError());
+                    verInscripcionesDe = idPeriodo;
+                }
+                case "Desinscribir" -> {
+                    dao.desinscribir(Integer.parseInt(request.getParameter("tfId")));
+                    verInscripcionesDe = Integer.parseInt(request.getParameter("tfIdPeriodo"));
+                }
+                default -> { }
             }
 
-            if ("Agregar".equals(accion)) 
-            {
-
-                Periodo p = new Periodo();
-                p.setGrado(Integer.parseInt(request.getParameter("tfGrado")));
-                p.setGrupo(request.getParameter("tfGrupo"));
-                p.setAnio(Integer.parseInt(request.getParameter("tfAnio")));
-                p.setNombre(request.getParameter("tfNombre"));
-                p.setFechaInicio(Date.valueOf(request.getParameter("tfFechaInicio")));
-                p.setFechaFin(Date.valueOf(request.getParameter("tfFechaFin")));
-                p.setActivo(request.getParameter("tfActivo") != null);
-
-                boolean ok = dao.agregar(p);
-                if (!ok) 
-                {
-                    request.setAttribute("error", dao.getUltimoError());
-                }
-
-            } else if ("Editar".equals(accion)) 
-            {
-
-                edit = dao.buscar(Integer.parseInt(request.getParameter("tfId")));
-                request.setAttribute("edit", edit);
-
-            } else if ("Modificar".equals(accion)) 
-            {
-
-                Periodo p = new Periodo();
-                p.setIdPeriodo(Integer.parseInt(request.getParameter("tfIdOld")));
-                p.setGrado(Integer.parseInt(request.getParameter("tfGrado")));
-                p.setGrupo(request.getParameter("tfGrupo"));
-                p.setAnio(Integer.parseInt(request.getParameter("tfAnio")));
-                p.setNombre(request.getParameter("tfNombre"));
-                p.setFechaInicio(Date.valueOf(request.getParameter("tfFechaInicio")));
-                p.setFechaFin(Date.valueOf(request.getParameter("tfFechaFin")));
-
-                boolean ok = dao.modificar(p);
-                if (!ok) 
-                {
-                    request.setAttribute("error", dao.getUltimoError());
-                }
-
-                edit = null;
-
-            } else if ("Activar".equals(accion)) 
-            {
-
-                boolean ok = dao.activar(Integer.parseInt(request.getParameter("tfId")));
-                if (!ok) 
-                {
-                    request.setAttribute("error", dao.getUltimoError());
-                } else 
-                {
-                    request.setAttribute("mensaje", "Periodo activado. Cualquier otro periodo del mismo grado y grupo se desactivo automaticamente.");
-                }
-
-            } else if ("Desactivar".equals(accion)) 
-            {
-
-                dao.desactivar(Integer.parseInt(request.getParameter("tfId")));
-
-            } else if ("Eliminar".equals(accion)) 
-            {
-
-                boolean ok = dao.eliminar(Integer.parseInt(request.getParameter("tfId")));
-                if (!ok) 
-                {
-                    request.setAttribute("error", dao.getUltimoError());
-                }
-
+            if (verInscripcionesDe != null) {
+                request.setAttribute("inscripciones", dao.listarInscripcionesDePeriodo(verInscripcionesDe));
+                request.setAttribute("idPeriodoInscripciones", verInscripcionesDe);
+                request.setAttribute("listaAlumnos", daoAlumno.listar());
             }
 
-            lista = dao.listar();
-            if (request.getAttribute("error") == null && dao.getUltimoError() != null) 
-            {
+            request.setAttribute("lista", dao.listar());
+            request.setAttribute("listaCiclos", daoCat.listarCiclos());
+            request.setAttribute("listaCarreras", daoCat.listarCarreras());
+            request.setAttribute("listaCuatrimestres", daoCat.listarCuatrimestres());
+            request.setAttribute("listaGrupos", daoCat.listarGrupos());
+            request.setAttribute("edit", edit);
+            if (request.getAttribute("error") == null && dao.getUltimoError() != null) {
                 request.setAttribute("error", dao.getUltimoError());
             }
 
-            request.setAttribute("lista", lista);
-            request.setAttribute("edit", edit);
-
             RequestDispatcher rd = getServletContext().getRequestDispatcher("/periodo.jsp");
             rd.forward(request, response);
 
-        } catch (Exception ex) 
-        {
-
+        } catch (Exception ex) {
             request.setAttribute("error", ex.toString());
-            request.setAttribute("edit", null);
-
-            try 
-            {
-                request.setAttribute("lista", dao.listar());
-            } catch (Exception ignored) 
-            {
-            }
-
+            request.setAttribute("lista", dao.listar());
+            request.setAttribute("listaCiclos", daoCat.listarCiclos());
+            request.setAttribute("listaCarreras", daoCat.listarCarreras());
+            request.setAttribute("listaCuatrimestres", daoCat.listarCuatrimestres());
+            request.setAttribute("listaGrupos", daoCat.listarGrupos());
             RequestDispatcher rd = getServletContext().getRequestDispatcher("/periodo.jsp");
             rd.forward(request, response);
-
         }
+    }
 
+    private Periodo leerFormulario(HttpServletRequest request) {
+        Periodo p = new Periodo();
+        p.setIdCicloEscolar(Integer.parseInt(request.getParameter("tfIdCiclo")));
+        p.setIdCarrera(Integer.parseInt(request.getParameter("tfIdCarrera")));
+        p.setIdCuatrimestre(Integer.parseInt(request.getParameter("tfIdCuatrimestre")));
+        p.setIdGrupo(Integer.parseInt(request.getParameter("tfIdGrupo")));
+        p.setFechaInicio(Date.valueOf(request.getParameter("tfFechaInicio")));
+        p.setFechaFin(Date.valueOf(request.getParameter("tfFechaFin")));
+        p.setActivo(request.getParameter("tfActivo") != null);
+        return p;
     }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException 
-    {
-        processRequest(request, response);
-    }
+            throws ServletException, IOException { processRequest(request, response); }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException 
-    {
-        processRequest(request, response);
-    }
-
-    @Override
-    public String getServletInfo() 
-    {
-        return "SPeriodos";
-    }
+            throws ServletException, IOException { processRequest(request, response); }
 }

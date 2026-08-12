@@ -1,248 +1,135 @@
 package dao;
 
 import conexion.ConexionMySQL;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 import modelos.Materia;
-import modelos.Materias;
+import modelos.PlanEstudios;
 
-public class DaoMateria 
-{
+public class DaoMateria {
 
     private String ultimoError;
+    public String getUltimoError() { return ultimoError; }
 
-    private static final String SELECT_BASE
-            = "SELECT m.idMateria, m.nombre, m.clave, m.grado, m.idUsuarioMaestro, "
-            + "       CONCAT(u.nombre,' ',u.apPaterno,' ',IFNULL(u.apMaterno,'')) AS nombreMaestro "
-            + "FROM materia m "
-            + "LEFT JOIN usuario u ON u.idUsuario = m.idUsuarioMaestro ";
+    // ---------- MATERIA (catalogo) ----------
 
-    public String getUltimoError() 
-    {
-        return ultimoError;
-    }
-
-    private Materia mapear(ResultSet rs) throws SQLException 
-    {
-
-        Materia m = new Materia();
-
-        m.setIdMateria(rs.getInt("idMateria"));
-        m.setNombre(rs.getString("nombre"));
-        m.setClave(rs.getString("clave"));
-        m.setGrado(rs.getInt("grado"));
-
-        int idMaestro = rs.getInt("idUsuarioMaestro");
-        m.setIdUsuarioMaestro(rs.wasNull() ? null : idMaestro);
-        m.setNombreMaestro(rs.getString("nombreMaestro"));
-
-        return m;
-
-    }
-
-    public Materias listar() 
-    {
-
-        Materias lista = new Materias();
-
-        String sql = SELECT_BASE + "ORDER BY m.idMateria";
-
+    public List<Materia> listar() {
+        List<Materia> lista = new ArrayList<>();
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) 
-        {
-
-            while (rs.next()) 
-            {
-                lista.add(mapear(rs));
+             PreparedStatement ps = con.prepareStatement("SELECT * FROM materia ORDER BY nombre");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Materia m = new Materia();
+                m.setIdMateria(rs.getInt("idMateria"));
+                m.setNombre(rs.getString("nombre"));
+                m.setClave(rs.getString("clave"));
+                lista.add(m);
             }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al LISTAR: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
         return lista;
-
     }
 
-    /**
-     * Solo las materias que le pertenecen a un maestro en especifico
-     * (para que un usuario con rol='maestro' solo vea/capture las
-     * suyas, no las de todos).
-     */
-    public Materias listarPorMaestro(int idUsuarioMaestro) 
-    {
-
-        Materias lista = new Materias();
-
-        String sql = SELECT_BASE + "WHERE m.idUsuarioMaestro = ? ORDER BY m.idMateria";
-
+    public boolean agregar(Materia m) {
+        String sql = "INSERT INTO materia (nombre, clave) VALUES (?,?)";
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setInt(1, idUsuarioMaestro);
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-                while (rs.next()) 
-                {
-                    lista.add(mapear(rs));
-                }
-            }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al LISTAR POR MAESTRO: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
-        return lista;
-
-    }
-
-    public boolean agregar(Materia m) 
-    {
-
-        String sql = "INSERT INTO materia(nombre,clave,grado,idUsuarioMaestro) VALUES(?,?,?,?)";
-
-        try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-
+             PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, m.getNombre());
             ps.setString(2, m.getClave());
-            ps.setInt(3, m.getGrado());
-
-            if (m.getIdUsuarioMaestro() != null) 
-            {
-                ps.setInt(4, m.getIdUsuarioMaestro());
-            } else 
-            {
-                ps.setNull(4, java.sql.Types.INTEGER);
-            }
-
             ps.executeUpdate();
-
             return true;
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al AGREGAR: " + e.getMessage();
-            e.printStackTrace();
-
+        } catch (SQLException e) {
+            ultimoError = e.getMessage().contains("Duplicate") ? "Ya existe una materia con esa clave." : e.getMessage();
             return false;
-
         }
-
     }
 
-    public boolean modificar(Materia m)
-    {
-
-        String sql = "UPDATE materia SET nombre=?, clave=?, grado=?, idUsuarioMaestro=? WHERE idMateria=?";
-
+    public boolean modificar(int id, Materia m) {
+        String sql = "UPDATE materia SET nombre=?, clave=? WHERE idMateria=?";
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
+             PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, m.getNombre());
             ps.setString(2, m.getClave());
-            ps.setInt(3, m.getGrado());
-
-            if (m.getIdUsuarioMaestro() != null) 
-            {
-                ps.setInt(4, m.getIdUsuarioMaestro());
-            } else 
-            {
-                ps.setNull(4, java.sql.Types.INTEGER);
-            }
-
-            ps.setInt(5, m.getIdMateria());
-
-            ps.executeUpdate();
-
-            return true;
-
-        } catch (SQLException e)
-        {
-
-            ultimoError = "Error al MODIFICAR: " + e.getMessage();
-            e.printStackTrace();
-
-            return false;
-
-        }
-
+            ps.setInt(3, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { ultimoError = e.getMessage(); return false; }
     }
 
-    public boolean eliminar(int idMateria) 
-    {
-
-        String sql = "DELETE FROM materia WHERE idMateria=?";
-
+    public boolean eliminar(int id) {
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setInt(1, idMateria);
-
+             PreparedStatement ps = con.prepareStatement("DELETE FROM materia WHERE idMateria = ?")) {
+            ps.setInt(1, id);
             ps.executeUpdate();
-
             return true;
-
-        } catch (SQLException e)
-        {
-
-            ultimoError = "Error al ELIMINAR: " + e.getMessage();
-            e.printStackTrace();
-
+        } catch (SQLException e) {
+            ultimoError = e.getMessage().contains("foreign key")
+                    ? "No se puede eliminar: la materia esta en un plan de estudios o tiene clases."
+                    : e.getMessage();
             return false;
-
         }
-
     }
 
-    public Materia buscar(int idMateria) 
-    {
+    // ---------- PLAN_ESTUDIOS (malla curricular) ----------
 
-        String sql = SELECT_BASE + "WHERE m.idMateria=?";
+    private static final String SELECT_PLAN =
+        "SELECT pe.*, c.nombre AS nombreCarrera, cu.numero AS numeroCuatrimestre, "
+      + "m.nombre AS nombreMateria, m.clave AS claveMateria "
+      + "FROM plan_estudios pe "
+      + "JOIN carrera c ON c.idCarrera = pe.idCarrera "
+      + "JOIN cuatrimestre cu ON cu.idCuatrimestre = pe.idCuatrimestre "
+      + "JOIN materia m ON m.idMateria = pe.idMateria ";
 
+    public List<PlanEstudios> listarPlan() {
+        List<PlanEstudios> lista = new ArrayList<>();
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql))
-        {
-
-            ps.setInt(1, idMateria);
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-
-                if (rs.next()) 
-                {
-                    return mapear(rs);
-                }
-
-            }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al BUSCAR: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
-        return null;
-
+             PreparedStatement ps = con.prepareStatement(SELECT_PLAN + "ORDER BY c.nombre, cu.numero");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(mapPlan(rs));
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
+        return lista;
     }
 
+    private PlanEstudios mapPlan(ResultSet rs) throws SQLException {
+        PlanEstudios p = new PlanEstudios();
+        p.setIdPlan(rs.getInt("idPlan"));
+        p.setIdCarrera(rs.getInt("idCarrera"));
+        p.setIdCuatrimestre(rs.getInt("idCuatrimestre"));
+        p.setIdMateria(rs.getInt("idMateria"));
+        p.setNombreCarrera(rs.getString("nombreCarrera"));
+        p.setNumeroCuatrimestre(rs.getInt("numeroCuatrimestre"));
+        p.setNombreMateria(rs.getString("nombreMateria"));
+        p.setClaveMateria(rs.getString("claveMateria"));
+        return p;
+    }
+
+    public boolean agregarAlPlan(int idCarrera, int idCuatrimestre, int idMateria) {
+        String sql = "INSERT INTO plan_estudios (idCarrera, idCuatrimestre, idMateria) VALUES (?,?,?)";
+        try (Connection con = ConexionMySQL.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idCarrera);
+            ps.setInt(2, idCuatrimestre);
+            ps.setInt(3, idMateria);
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            ultimoError = e.getMessage().contains("Duplicate")
+                    ? "Esa materia ya esta en el plan de esa carrera y cuatrimestre."
+                    : e.getMessage();
+            return false;
+        }
+    }
+
+    public boolean quitarDelPlan(int idPlan) {
+        try (Connection con = ConexionMySQL.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM plan_estudios WHERE idPlan = ?")) {
+            ps.setInt(1, idPlan);
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            ultimoError = e.getMessage().contains("foreign key")
+                    ? "No se puede quitar: ya hay clases (grupo_materia) creadas a partir de este plan."
+                    : e.getMessage();
+            return false;
+        }
+    }
 }

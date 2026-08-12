@@ -1,0 +1,13 @@
+    <div class="topbar">
+        <div class="brand">
+            <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 5.2 3.4 9.6 9 11 5.6-1.4 9-5.8 9-11V6l-9-4z"/></svg></div>
+            <div class="brand-text"><strong>Sistema Escolar</strong><span><%= tituloSeccion %></span></div>
+        </div>
+        <div class="session-info">
+            <div class="session-user">
+                <strong><%= u.getNombreCompleto() %> <span class="badge-rol">Admin</span></strong>
+                <span><%= u.getCorreo() %></span>
+            </div>
+            <a href="SLogin?accion=Logout" class="btn-logout">Cerrar sesion</a>
+        </div>
+    </div>

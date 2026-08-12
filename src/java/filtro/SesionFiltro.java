@@ -13,23 +13,22 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import modelos.Usuario;
 
- 
-@WebFilter(filterName = "SesionFiltro", urlPatterns = 
-        {
-    "/SAlumnos", "/SMaterias", "/SPeriodos", "/SCalifs", "/SLogin",
-    "/alumno.jsp", "/materia.jsp", "/periodo.jsp", "/califs.jsp", "/Usuarios.jsp",
-    "/PanelProfesor.jsp", "/PanelMaestro.jsp", "/MisCalificaciones.jsp"
+@WebFilter(filterName = "SesionFiltro", urlPatterns = {
+    "/SAlumnos", "/SMaterias", "/SPeriodos", "/SCalifs", "/SLogin", "/SCatalogos", "/SGrupoMateria",
+    "/alumno.jsp", "/materia.jsp", "/periodo.jsp", "/califs.jsp", "/Usuarios.jsp", "/catalogos.jsp", "/grupoMateria.jsp",
+    "/PanelAdmin.jsp", "/PanelMaestro.jsp", "/MisCalificaciones.jsp"
 })
-public class SesionFiltro implements Filter
-{
+public class SesionFiltro implements Filter {
 
     // Paginas/servlets que solo puede usar el rol admin.
     private static final java.util.Set<String> SOLO_ADMIN = java.util.Set.of(
             "/SAlumnos", "/alumno.jsp",
             "/SMaterias", "/materia.jsp",
             "/SPeriodos", "/periodo.jsp",
+            "/SCatalogos", "/catalogos.jsp",
+            "/SGrupoMateria", "/grupoMateria.jsp",
             "/SLogin", "/Usuarios.jsp",
-            "/PanelProfesor.jsp"
+            "/PanelAdmin.jsp"
     );
 
     // Paginas/servlets que puede usar tanto el admin como el maestro.
@@ -39,9 +38,7 @@ public class SesionFiltro implements Filter
     );
 
     @Override
-    public void init(FilterConfig filterConfig) throws ServletException 
-    {
-    }
+    public void init(FilterConfig filterConfig) throws ServletException { }
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -51,61 +48,33 @@ public class SesionFiltro implements Filter
         HttpServletResponse resp = (HttpServletResponse) response;
 
         String rutaActual = req.getServletPath();
-
         String accion = req.getParameter("accion");
 
         boolean esAccionPublica = "Login".equals(accion) || "Registrar".equals(accion)
-                || "VerificarCodigo".equals(accion) || "ReenviarCodigo".equals(accion)
-                || "Logout".equals(accion);
+                || "VerificarCodigo".equals(accion) || "ReenviarCodigo".equals(accion) || "Logout".equals(accion);
 
         HttpSession session = req.getSession(false);
         Usuario enSesion = (session != null) ? (Usuario) session.getAttribute("usuario") : null;
 
         boolean esPaginaDeCualquierUsuario = "/MisCalificaciones.jsp".equals(rutaActual);
 
-        if (esAccionPublica) 
-        {
-
+        if (esAccionPublica) {
             chain.doFilter(request, response);
-
-        } else if (enSesion == null) 
-        {
-
+        } else if (enSesion == null) {
             resp.sendRedirect(req.getContextPath() + "/login_usuario.jsp");
-
-        } else if (esPaginaDeCualquierUsuario) 
-        {
-
+        } else if (esPaginaDeCualquierUsuario) {
             chain.doFilter(request, response);
-
-        } else if (enSesion.isAdmin()) 
-        {
-
-            // El admin puede entrar a todo lo que esta en este filtro.
+        } else if (enSesion.isAdmin()) {
             chain.doFilter(request, response);
-
-        } else if (enSesion.isMaestro() && ADMIN_Y_MAESTRO.contains(rutaActual)) 
-        {
-
+        } else if (enSesion.isMaestro() && ADMIN_Y_MAESTRO.contains(rutaActual)) {
             chain.doFilter(request, response);
-
-        } else if (enSesion.isMaestro()) 
-        {
-
+        } else if (enSesion.isMaestro()) {
             resp.sendRedirect(req.getContextPath() + "/PanelMaestro.jsp?sinPermiso=1");
-
-        } else 
-        {
-
+        } else {
             resp.sendRedirect(req.getContextPath() + "/Bienvenida.jsp?sinPermiso=1");
-
         }
-
     }
 
     @Override
-    public void destroy() 
-    {
-    }
-
+    public void destroy() { }
 }

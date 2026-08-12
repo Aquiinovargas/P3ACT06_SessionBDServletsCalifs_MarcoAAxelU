@@ -1,108 +1,60 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Iniciar sesión - BD CON SERVLETS</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesion - Sistema Escolar</title>
     <link rel="stylesheet" href="estilos.css">
-
 </head>
+<body class="auth-page">
 
-<body>
+    <% if (request.getParameter("sinPermiso") != null) { %>
+        <div class="auth-alert auth-alert-error">No tienes permiso para entrar ahi. Inicia sesion con una cuenta autorizada.</div>
+    <% } %>
+    <% if (request.getParameter("verificado") != null) { %>
+        <div class="auth-alert auth-alert-success">Tu cuenta ya esta verificada. Ya puedes iniciar sesion.</div>
+    <% } %>
+    <% if (request.getAttribute("error") != null) { %>
+        <div class="auth-alert auth-alert-error"><%= request.getAttribute("error") %></div>
+    <% } %>
 
-<div class="auth-page">
-
-<%
-    String error = (String) request.getAttribute("error");
-    if (error != null) 
-    {
-%>
-<div class="auth-alert auth-alert-error">
-    <strong>Error:</strong> <%= error %>
-</div>
-<%
-    }
-
-    if ("1".equals(request.getParameter("registrado"))) 
-{
-%>
-<div class="auth-alert auth-alert-success">
-    Cuenta creada correctamente. Ya puedes iniciar sesión.
-</div>
-<%
-    }
-
-    if ("1".equals(request.getParameter("verificado"))) 
-{
-%>
-<div class="auth-alert auth-alert-success">
-    Cuenta verificada correctamente. Ya puedes iniciar sesión.
-</div>
-<%
-    }
-
-    if ("1".equals(request.getParameter("sinPermiso"))) 
-{
-%>
-<div class="auth-alert auth-alert-error">
-    Necesitas iniciar sesión como administrador para entrar ahí.
-</div>
-<%
-    }
-%>
-
-<div class="auth-card">
-
-    <div class="auth-header">
-        <div class="auth-icon">
-            <svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 015 5v3h1a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2h1V7a5 5 0 015-5zm0 2a3 3 0 00-3 3v3h6V7a3 3 0 00-3-3zm0 10a1.5 1.5 0 00-1.5 1.5c0 .65.4 1.2 1 1.4V18a.5.5 0 001 0v-1.1c.6-.2 1-.75 1-1.4A1.5 1.5 0 0012 14z"/></svg>
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 5.2 3.4 9.6 9 11 5.6-1.4 9-5.8 9-11V6l-9-4zm0 2.2 7 3.1V12c0 4.2-2.7 8-7 9.3-4.3-1.3-7-5.1-7-9.3V7.3l7-3.1z"/><path d="M11 15.6 8 12.5l1.4-1.4 1.6 1.6 4.6-4.6L17 9.5z"/></svg>
+            </div>
+            <h2>Sistema Escolar</h2>
+            <p>Inicia sesion para continuar</p>
         </div>
-        <h2>Bienvenido de vuelta</h2>
-        <p>Inicia sesión para continuar</p>
+        <div class="auth-body">
+            <form action="SLogin" method="post">
+                <input type="hidden" name="accion" value="Login">
+
+                <div class="auth-field">
+                    <label for="tfCorreo">Correo</label>
+                    <div class="auth-input-wrap">
+                        <input type="email" id="tfCorreo" name="tfCorreo" placeholder="tucorreo@correo.com" required>
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label for="pwLogin">Contraseña</label>
+                    <div class="auth-input-wrap">
+                        <input type="password" id="pwLogin" name="tfPassword" placeholder="••••••••" required>
+                        <button type="button" class="toggle-password" data-target="pwLogin" aria-label="Mostrar contraseña">
+                            <svg class="eye-on" viewBox="0 0 24 24"><path d="M12 5c-5 0-9.3 3.1-11 7 1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7.2a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/></svg>
+                            <svg class="eye-off" viewBox="0 0 24 24"><path d="m2.8 2.8-1.4 1.4L5 7.8C3.2 9.1 1.8 10.9 1 13c1.7 3.9 6 7 11 7 2 0 3.8-.5 5.4-1.3l3.4 3.4 1.4-1.4L2.8 2.8zM12 16.5c-.5 0-1-.1-1.5-.2l1.9-1.9c-.1 0-.3 0-.4 0a2.7 2.7 0 0 1-2.7-2.7c0-.1 0-.3 0-.4l1.9-1.9c-.9-.1-1.9.2-2.6.9a4.5 4.5 0 0 0 3.4 6.2zm9-3.5c-1.1 2.4-3.2 4.3-5.7 5.4l-1.6-1.6a6.7 6.7 0 0 0 3-3.8 6.7 6.7 0 0 0-2.6-3.6l-1.5-1.5C13.9 7.2 15.5 7 17 7.4 19 8.7 20.4 10.5 21 12.5z"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="auth-submit">Entrar</button>
+            </form>
+            <p class="auth-footer-link">¿Eres alumno y no tienes cuenta? <a href="reg_usuario.jsp">Registrate aqui</a></p>
+        </div>
     </div>
 
-    <div class="auth-body">
-
-        <form method="post" action="SLogin">
-
-            <input type="hidden" name="accion" value="Login">
-
-            <div class="auth-field">
-                <label for="tfCorreo">Correo</label>
-                <div class="auth-input-wrap">
-                    <input type="email" id="tfCorreo" name="tfCorreo" placeholder="tucorreo@ejemplo.com" required>
-                </div>
-            </div>
-
-            <div class="auth-field">
-                <label for="tfPassword">Contraseña</label>
-                <div class="auth-input-wrap">
-                    <input type="password" id="tfPassword" name="tfPassword" placeholder="Tu contraseña" required>
-                    <button type="button" class="toggle-password" data-target="tfPassword" aria-label="Mostrar contraseña">
-                        <svg class="eye-on" viewBox="0 0 24 24"><path d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-2a3 3 0 100-6 3 3 0 000 6z"/></svg>
-                        <svg class="eye-off" viewBox="0 0 24 24"><path d="M2.1 3.51L3.51 2.1l18.39 18.39-1.41 1.41-3.02-3.02A11.6 11.6 0 0112 19c-7 0-10-7-10-7a17.5 17.5 0 015.06-6.36L2.1 3.51zM12 7a5 5 0 014.9 6.02l-1.55-1.55a3 3 0 00-3.82-3.82L9.98 6.1A5 5 0 0112 7zm0 10a11.6 11.6 0 004.36-.84l-1.66-1.66A5 5 0 018.5 9.66L6.6 7.76A17.4 17.4 0 002 12s3 7 10 7z"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <input type="submit" class="auth-submit" value="Entrar">
-
-        </form>
-
-        <p class="auth-footer-link">
-            ¿No tienes cuenta? <a href="reg_usuario.jsp">Regístrate aquí</a>
-        </p>
-
-    </div>
-
-</div>
-
-</div>
-
-<script src="auth.js"></script>
-
+    <script src="auth.js"></script>
 </body>
 </html>

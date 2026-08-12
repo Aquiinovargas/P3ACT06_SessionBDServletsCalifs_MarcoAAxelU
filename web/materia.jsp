@@ -1,114 +1,117 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-<%@page import="modelos.Materia"%>
-<%@page import="modelos.Materias"%>
-<%@page import="modelos.Usuario"%>
-<%@page import="modelos.Usuarios"%>
-<%@page import="dao.DaoMateria"%>
-
-<%!
-    DaoMateria dao = new DaoMateria();
-    Materia edit = null;
-%>
-
+<%@page import="java.util.List, modelos.*"%>
 <%
-    edit = null;
-
-    if (request.getAttribute("edit") != null) 
-    {
-        edit = (Materia) request.getAttribute("edit");
-    }
-
-    Materias lista = dao.listar();
-
-    Usuarios maestros = (Usuarios) request.getAttribute("listaMaestros");
-    if (maestros == null) 
-    {
-        maestros = new Usuarios();
-    }
+    Usuario u = (Usuario) session.getAttribute("usuario");
+    String tituloSeccion = "Materias y plan de estudios";
+    List<Materia> lista = (List<Materia>) request.getAttribute("lista");
+    if (lista == null) lista = java.util.Collections.emptyList();
+    List<PlanEstudios> plan = (List<PlanEstudios>) request.getAttribute("listaPlan");
+    if (plan == null) plan = java.util.Collections.emptyList();
+    List<Carrera> carreras = (List<Carrera>) request.getAttribute("listaCarreras");
+    if (carreras == null) carreras = java.util.Collections.emptyList();
+    List<Cuatrimestre> cuatris = (List<Cuatrimestre>) request.getAttribute("listaCuatrimestres");
+    if (cuatris == null) cuatris = java.util.Collections.emptyList();
 %>
-
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>BD CON SERVLETS</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Materias - Sistema Escolar</title>
     <link rel="stylesheet" href="estilos.css">
-
 </head>
-
 <body>
+<%@include file="inc_topbar_admin.jspf" %>
+<div class="page-wrap">
+    <a href="PanelAdmin.jsp" class="back-link">&larr; Volver al panel</a>
+    <div class="page-title">Materias</div>
+    <p class="page-subtitle">Catalogo de materias y su ubicacion dentro del plan de estudios (malla curricular).</p>
 
-<div class="nav-bar">
-    <a href="SPanel" class="btn-logout">Mi Panel</a>
-    <a href="SAlumnos" class="btn-logout">Alumnos</a>
-    <a href="SMaterias" class="btn-logout">Materias</a>
-    <a href="SPeriodos" class="btn-logout">Periodos</a>
-    <a href="SCalifs" class="btn-logout">Calificaciones</a>
-    <a href="SLogin" class="btn-logout">Usuarios</a>
-    <a href="SLogin?accion=Logout" class="btn-logout">Cerrar sesión</a>
+    <% if (request.getAttribute("error") != null) { %><div class="alerta alerta-error"><%= request.getAttribute("error") %></div><% } %>
+
+    <div class="card">
+        <div class="card-header"><h3>Nueva materia (catalogo)</h3></div>
+        <div class="card-body">
+            <form action="SMaterias" method="post" class="form-grid">
+                <input type="hidden" name="accion" value="Agregar">
+                <div class="campo"><label>Nombre</label><input type="text" name="tfNombre" placeholder="Nombre" required></div>
+                <div class="campo"><label>Clave</label><input type="text" name="tfClave" placeholder="DWI" required></div>
+                <button type="submit" class="btn btn-primary">Agregar</button>
+            </form>
+            <div class="tabla-wrap" style="margin-top:16px;">
+                <table>
+                    <thead><tr><th>ID</th><th>Nombre</th><th>Clave</th><th></th></tr></thead>
+                    <tbody>
+                        <% for (Materia m : lista) { %>
+                        <tr>
+                            <td data-label="ID"><%= m.getIdMateria() %></td>
+                            <td data-label="Nombre"><%= m.getNombre() %></td>
+                            <td data-label="Clave"><%= m.getClave() %></td>
+                            <td data-label="Acciones">
+                                <form action="SMaterias" method="post">
+                                    <input type="hidden" name="accion" value="Eliminar">
+                                    <input type="hidden" name="tfId" value="<%= m.getIdMateria() %>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+                <% if (lista == null || lista.isEmpty()) { %><div class="vacio">Sin materias registradas.</div><% } %>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Plan de estudios (malla curricular)</h3></div>
+        <div class="card-body">
+            <form action="SMaterias" method="post" class="form-grid">
+                <input type="hidden" name="accion" value="AgregarAlPlan">
+                <div class="campo">
+                    <label>Carrera</label>
+                    <select name="tfIdCarrera" required>
+                        <% for (Carrera c : carreras) { %><option value="<%= c.getIdCarrera() %>"><%= c.getNombre() %></option><% } %>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label>Cuatrimestre</label>
+                    <select name="tfIdCuatrimestre" required>
+                        <% for (Cuatrimestre c : cuatris) { %><option value="<%= c.getIdCuatrimestre() %>"><%= c.getNumero() %>°</option><% } %>
+                    </select>
+                </div>
+                <div class="campo" style="flex:1 1 220px;">
+                    <label>Materia</label>
+                    <select name="tfIdMateria" required>
+                        <% for (Materia m : lista) { %><option value="<%= m.getIdMateria() %>"><%= m.getNombre() %></option><% } %>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Agregar al plan</button>
+            </form>
+            <div class="tabla-wrap" style="margin-top:16px;">
+                <table>
+                    <thead><tr><th>Carrera</th><th>Cuatrimestre</th><th>Materia</th><th></th></tr></thead>
+                    <tbody>
+                        <% for (PlanEstudios p : plan) { %>
+                        <tr>
+                            <td data-label="Carrera"><%= p.getNombreCarrera() %></td>
+                            <td data-label="Cuatrimestre"><%= p.getNumeroCuatrimestre() %>°</td>
+                            <td data-label="Materia"><%= p.getNombreMateria() %> (<%= p.getClaveMateria() %>)</td>
+                            <td data-label="Acciones">
+                                <form action="SMaterias" method="post">
+                                    <input type="hidden" name="accion" value="QuitarDelPlan">
+                                    <input type="hidden" name="tfId" value="<%= p.getIdPlan() %>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Quitar</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+                <% if (plan == null || plan.isEmpty()) { %><div class="vacio">El plan de estudios esta vacio.</div><% } %>
+            </div>
+        </div>
+    </div>
 </div>
-
-<div id="form_registro">
-
-    <h2><%= (edit != null) ? "Modificar materia" : "Registro de materia" %></h2>
-
-    <form method="post" action="SMaterias">
-
-        <input type="hidden" name="accion" id="accion" value="<%= (edit != null) ? "Modificar" : "Agregar" %>">
-
-        <input type="hidden" name="tfIdOld" id="tfIdOld" value="<%= (edit != null) ? edit.getIdMateria() : "" %>">
-
-        <input type="text" name="tfNombre" id="tfNombre" value="<%= (edit != null) ? edit.getNombre() : "" %>" placeholder="Nombre de la materia" required>
-
-        <input type="text" name="tfClave" id="tfClave" value="<%= (edit != null) ? edit.getClave() : "" %>" placeholder="Clave (ej. DDI)">
-
-        <label style="display:block;margin:10px 0 4px;">Grado</label>
-        <select name="tfGrado" id="tfGrado" required>
-            <option value="9" <%= (edit != null && edit.getGrado() == 9) ? "selected" : "" %>>9no</option>
-            <option value="10" <%= (edit != null && edit.getGrado() == 10) ? "selected" : "" %>>10mo</option>
-        </select>
-
-        <label style="display:block;margin:10px 0 4px;">Maestro asignado</label>
-        <select name="tfIdMaestro" id="tfIdMaestro">
-            <option value="">Sin asignar</option>
-<%
-    for (Usuario m : maestros.getList()) {
-%>
-            <option value="<%= m.getIdUsuario() %>" <%= (edit != null && edit.getIdUsuarioMaestro() != null && edit.getIdUsuarioMaestro() == m.getIdUsuario()) ? "selected" : "" %>>
-                <%= m.getNombreCompleto() %>
-            </option>
-<%
-    }
-%>
-        </select>
-
-        <input type="submit" id="btnAccion" value="<%= (edit != null) ? "Modificar" : "Agregar" %>">
-
-    </form>
-
-</div>
-
-<h2>Lista de Materias</h2>
-
-<%
-    String error = (String) request.getAttribute("error");
-    if (error != null) {
-%>
-<div style="max-width:1100px;margin:0 auto 18px auto;background:#fdecea;border:1px solid #f5c2c0;color:#b3261e;padding:14px 18px;border-radius:8px;font-size:13.5px;">
-    <strong>Error:</strong> <%= error %>
-</div>
-<%
-    }
-%>
-
-<%= lista.mostrar() %>
-
-<script src="paginacion.js"></script>
-<script>activarPaginacion('tablaMaterias', 10);</script>
-
-<script src="index.js"></script>
-
 </body>
 </html>

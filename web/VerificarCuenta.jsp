@@ -1,106 +1,48 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Verificar cuenta - BD CON SERVLETS</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verificar cuenta - Sistema Escolar</title>
     <link rel="stylesheet" href="estilos.css">
-
 </head>
+<body class="auth-page">
 
-<body>
-
-<div class="auth-page">
-
-<%
-    String correo = request.getParameter("correo");
-    if (correo == null) 
-    {
-        correo = (String) request.getAttribute("correo");
-    }
-    if (correo == null) 
-    {
-        correo = "";
-    }
-
-    String error = (String) request.getAttribute("error");
-    if (error != null) 
-    {
-%>
-<div class="auth-alert auth-alert-error">
-    <strong>Error:</strong> <%= error %>
-</div>
-<%
-    }
-
-    String mensaje = (String) request.getAttribute("mensaje");
-    if (mensaje != null) 
-{
-%>
-<div class="auth-alert auth-alert-success">
-    <%= mensaje %>
-</div>
-<%
-    }
-%>
-
-<div class="auth-card">
-
-    <div class="auth-header">
-        <div class="auth-icon">
-            <svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon">
+                <svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg>
+            </div>
+            <h2>Verifica tu cuenta</h2>
+            <p>Te enviamos un codigo de 6 digitos a tu correo</p>
         </div>
-        <h2>Verifica tu cuenta</h2>
-        <p>Te enviamos un código de 6 dígitos a tu correo</p>
-    </div>
+        <div class="auth-body">
+            <% if (request.getAttribute("error") != null) { %>
+                <div class="auth-alert auth-alert-error"><%= request.getAttribute("error") %></div>
+            <% } %>
+            <% if (request.getAttribute("mensaje") != null) { %>
+                <div class="auth-alert auth-alert-success"><%= request.getAttribute("mensaje") %></div>
+            <% } %>
 
-    <div class="auth-body">
-
-        <form method="post" action="SLogin">
-
-            <input type="hidden" name="accion" value="VerificarCodigo">
-
-            <div class="auth-field">
-                <label for="tfCorreo">Correo</label>
-                <div class="auth-input-wrap">
-                    <input type="email" id="tfCorreo" name="tfCorreo" placeholder="tucorreo@ejemplo.com" value="<%= correo %>" required>
+            <form action="SLogin" method="post">
+                <input type="hidden" name="accion" value="VerificarCodigo">
+                <input type="hidden" name="tfCorreo" value="<%= request.getAttribute("correo") != null ? request.getAttribute("correo") : request.getParameter("correo") %>">
+                <div class="auth-field">
+                    <label for="tfCodigo">Codigo de verificacion</label>
+                    <div class="auth-input-wrap">
+                        <input type="text" id="tfCodigo" name="tfCodigo" maxlength="6" placeholder="000000" required style="letter-spacing:4px; text-align:center; font-size:18px;">
+                    </div>
                 </div>
-            </div>
+                <button type="submit" class="auth-submit">Verificar</button>
+            </form>
 
-            <div class="auth-field">
-                <label for="tfCodigo">Código de verificación</label>
-                <div class="auth-input-wrap">
-                    <input type="text" id="tfCodigo" name="tfCodigo" placeholder="123456" maxlength="6" required>
-                </div>
-            </div>
-
-            <input type="submit" class="auth-submit" value="Verificar">
-
-        </form>
-
-        <form method="post" action="SLogin" style="margin-top:8px;">
-
-            <input type="hidden" name="accion" value="ReenviarCodigo">
-            <input type="hidden" name="tfCorreo" value="<%= correo %>">
-
-            <button type="submit" class="auth-submit" style="background:transparent;border:1px solid #ccc;color:#333;">
-                Reenviar código
-            </button>
-
-        </form>
-
-        <p class="auth-footer-link">
-            <a href="login_usuario.jsp">Volver a inicio de sesión</a>
-        </p>
-
+            <form action="SLogin" method="post" style="margin-top:10px;">
+                <input type="hidden" name="accion" value="ReenviarCodigo">
+                <input type="hidden" name="tfCorreo" value="<%= request.getAttribute("correo") != null ? request.getAttribute("correo") : request.getParameter("correo") %>">
+                <button type="submit" class="auth-submit" style="background-color:#64748b;">Reenviar codigo</button>
+            </form>
+        </div>
     </div>
-
-</div>
-
-</div>
-
 </body>
 </html>

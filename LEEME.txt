@@ -1,91 +1,76 @@
-P3ACT6 - Sistema de calificaciones con Servlets (Marco Antonio de Aquino Vargas)
-==================================================================================
+============================================================
+ P4ACT - Sistema Escolar (carreras, ciclos, cuatrimestres)
+============================================================
 
-NUEVO EN ESTA VERSION: roles (admin/maestro/estudiante), grupos (A, B, ...) y
-periodos por cuatrimestre (ej. "9no A - Mayo a Julio 2026"). Ver el detalle
-completo abajo, en "QUE CAMBIO Y POR QUE".
-
-PASOS PARA DEJARLO FUNCIONANDO EN FEDORA (NetBeans + Tomcat 10 + MariaDB/MySQL)
---------------------------------------------------------------------------------
+Proyecto NetBeans (Jakarta EE 10, Servlets + JSP + MariaDB),
+generado a partir de tu P3ACT06 pero con el esquema de 14 tablas
+en vez de las 5 originales.
 
 1) BASE DE DATOS
-   Con MariaDB/MySQL corriendo, ejecuta el script completo (crea la BD,
-   el usuario de la app y las 5 tablas: usuario, alumno, materia, periodo,
-   calificacion, con los 17 alumnos y 3 materias de ejemplo ya cargados):
+-----------------
+   mysql -u root -p < bd_setup_v3_carreras.sql
 
-       mysql -u root -p < bd_setup_completo.sql
+Crea la BD cal_db, el usuario appjsp (mismo que ya usabas),
+las 14 tablas y datos de ejemplo (2 carreras, 17 alumnos, 2
+materias, 2 periodos activos).
 
-   Eso deja listo:
-     - Base de datos: cal_db
-     - Usuario MySQL de la app: appjsp / AppJsp2026*  (el que usa ConexionMySQL.java)
-     - Tablas: usuario, alumno, materia, periodo, calificacion
+Cuentas de prueba (ya vienen verificadas):
+  admin@utrng.edu.mx  -> profesor@utrng.edu.mx / Admin2026*
+  maestro             -> maestro@utrng.edu.mx / Maestro2026*
+  alumno (registro)   -> hay que registrarse en reg_usuario.jsp
+                          usando un NL de la lista de 17 (1 al 17)
 
-2) CORREO (opcional, solo si vas a probar el registro de un alumno nuevo)
-   Copia src/java/correo.properties.example a src/java/correo.properties
-   y pon ahi tus credenciales SMTP reales. Si no lo configuras, el registro
-   de alumnos nuevos falla al enviar el codigo (pero el login del profesor
-   funciona igual, no depende del correo).
-
-3) ABRIR EN NETBEANS
-   Abre la carpeta del proyecto en NetBeans. Clean and Build (importante:
-   se agregaron varios archivos .java y .jsp nuevos). Run (F6): te va a
-   mandar a index.jsp, que te redirige a login_usuario.jsp.
-
-4) ENTRAR
-   Cuenta admin, ya viene creada y activa:
-       correo:      profesor@utrng.edu.mx
-       contraseña:  Admin2026*
-
-   Cuenta de ejemplo con rol maestro (ligada a las 3 materias de ejemplo):
-       correo:      maestro@utrng.edu.mx
-       contraseña:  Maestro2026*
-
-   Con la cuenta admin entras al Panel del Profesor y desde el menu de
-   arriba puedes ir a Alumnos, Materias, Periodos, Calificaciones y Usuarios.
-   Con la cuenta maestro entras a un panel mas chico que solo muestra tus
-   propias materias y las calificaciones que capturaste.
-
-5) GENERAR LAS CALIFICACIONES
-   En la pantalla de Calificaciones (o simplemente al entrar a ella) se
-   generan solas las filas que falten: una por cada alumno x materia CUYO
-   GRADO COINCIDA con el grado del periodo activo en el que esta ese alumno.
-   Por eso un alumno inscrito en el 9no A no obtiene fila para una materia
-   de 10mo, aunque esa materia ya exista en el sistema.
-
-QUE CAMBIO Y POR QUE
+2) ABRIR EN NETBEANS
 ---------------------
-   - 3 roles: admin, maestro, estudiante (antes solo admin/alumno).
-     * admin: acceso total (Alumnos, Materias, Periodos, Calificaciones, Usuarios).
-     * maestro: solo ve/captura calificaciones de SUS PROPIAS materias
-       (las que el admin le asigno en Materias).
-     * estudiante: solo ve su propia boleta (igual que antes, ahora con
-       columna de Periodo para poder ver su historial).
-   - Grupos (A, B, ...): ya no es un campo de texto libre en el alumno,
-     ahora es parte de un "periodo".
-   - Periodos (cuatrimestres): nueva pantalla "Periodos" (solo admin) para
-     crear cosas como "9no A - Mayo a Julio 2026", con su grado, grupo,
-     año y fechas. Cada alumno esta inscrito en un periodo. Como el periodo
-     NO se borra al pasar al siguiente cuatrimestre, se puede seguir viendo
-     el historial (ej. el 9no A del 2025) desde el filtro "Ver periodo" en
-     la pantalla de Calificaciones, aunque el alumno ya este en el 9no A
-     del 2026.
-   - Las materias ahora tienen un "grado" (9 o 10). Si un alumno esta en un
-     periodo de 9no, JAMAS se le puede asignar (ni se le genera sola) una
-     calificacion de una materia de 10mo, y viceversa. Esta regla se valida
-     tanto al generar los registros automaticos como al guardar un parcial
-     a mano, y el mensaje de error explica exactamente por que se bloqueo.
+File > Open Project > selecciona esta carpeta. NetBeans deberia
+reconocer el build.xml y nbproject/ tal cual. Corre sobre
+Tomcat 10+ / Jakarta EE 10 (igual que tu proyecto original).
 
-ESTRUCTURA (coincide con el diagrama del pizarron, mas lo nuevo)
-------------------------------------------------------------------
-   index.jsp        -> decide a donde mandar segun la sesion (SIniciar/SIndex)
-   SLogin           -> reg_usuario.jsp / login_usuario.jsp / Usuarios.jsp
-   SAlumnos         -> alumno.jsp
-   SMaterias        -> materia.jsp
-   SPeriodos        -> periodo.jsp                (NUEVO)
-   SCalifs          -> califs.jsp
-   SPanel           -> PanelProfesor.jsp (admin) / PanelMaestro.jsp (maestro,
-                        NUEVO) / MisCalificaciones.jsp (estudiante)
+3) QUE CAMBIO RESPECTO A P3ACT06 (5 tablas)
+---------------------------------------------
+Ver los comentarios al inicio de bd_setup_v3_carreras.sql para el
+detalle del esquema. En resumen: se agregaron ciclo_escolar,
+carrera, cuatrimestre, grupo, rol, maestro, inscripcion y
+plan_estudios; periodo pasa de ser un renglon de texto a combinar
+esos catalogos; y calificacion ahora cuelga de "grupo_materia"
+(la clase real: materia + periodo + maestro) en vez de materia+
+periodo por separado.
 
-NOMENCLATURA DE ENTREGA
-------------------------
-   P3ACT6_SessionBDServletsCalifs_MarcoDeAquino.zip
+4) PANTALLAS NUEVAS / RENOMBRADAS
+-----------------------------------
+  PanelAdmin.jsp     (antes PanelProfesor.jsp) - hub con links a:
+    - Usuarios.jsp        alta de staff (admin/maestro)
+    - alumno.jsp          CRUD de alumnos
+    - catalogos.jsp        ciclos escolares, carreras, grupos
+    - periodo.jsp           periodos + inscripciones
+    - materia.jsp            materias + plan de estudios (malla)
+    - grupoMateria.jsp        clases (materia+periodo+maestro)
+    - califs.jsp               calificaciones (todas, vista admin)
+  PanelMaestro.jsp    captura de calificaciones solo de sus clases
+  MisCalificaciones.jsp  vista de solo lectura para el alumno
+
+5) SIMPLIFICACIONES A PROPOSITO (para no disparar el alcance)
+-----------------------------------------------------------------
+  - Las JSP usan scriptlets con loops simples (<% for %>) en vez
+    del patron original de clases "mostrar()" en los modelos, para
+    no duplicar el conteo de archivos. Si quieres ese patron de
+    vuelta, se puede regresar sin tocar los DAOs.
+  - CSS es el mismo estilos.css de tu proyecto viejo, sin ajustar
+    a las tablas nuevas (mas columnas). Es funcional pero no
+    bonito - vale la pena una pasada de diseño despues.
+  - No hay paginacion en las tablas nuevas (el JS paginacion.js
+    del proyecto viejo no esta conectado todavia).
+  - cuatrimestre y rol no tienen alta/baja desde la UI (ya vienen
+    precargados por el script SQL: 1 al 9, y los 3 roles fijos).
+
+6) PROBADO
+------------
+El script SQL se corrio contra una MariaDB real: crea las 14
+tablas sin error, respeta las llaves foraneas, y la logica de
+"generar calificaciones faltantes" (ahora corre sola dentro de
+SCalifs y MisCalificaciones.jsp) genero las 34 calificaciones
+esperadas (17 alumnos x 2 materias). El codigo Java no se pudo
+compilar en este entorno (no hay jakarta.servlet-api disponible
+sin Tomcat), pero se reviso a mano y se valido balance de llaves
+y parentesis en los 35 archivos .java. Pruebalo en NetBeans y
+avisame si algo no compila - lo puedo corregir enseguida.

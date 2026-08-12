@@ -1,435 +1,150 @@
 package dao;
 
 import conexion.ConexionMySQL;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 import modelos.Calificacion;
-import modelos.Calificaciones;
 
-public class DaoCalificacion 
-{
+public class DaoCalificacion {
 
     private String ultimoError;
-    private int generadas; 
+    public String getUltimoError() { return ultimoError; }
 
-    public String getUltimoError()
-    {
-        return ultimoError;
-    }
+    private static final String SELECT_BASE =
+        "SELECT cal.*, CONCAT(a.nombre,' ',a.apPaterno,' ',IFNULL(a.apMaterno,'')) AS nombreAlumno, "
+      + "m.nombre AS nombreMateria, "
+      + "CONCAT(cu.numero,'\u00b0 ',g.letra,' - ',c.nombre,' (',ce.nombre,')') AS etiquetaPeriodo, "
+      + "gm.idUsuarioMaestro "
+      + "FROM calificacion cal "
+      + "JOIN alumno a ON a.NL = cal.NL "
+      + "JOIN grupo_materia gm ON gm.idGrupoMateria = cal.idGrupoMateria "
+      + "JOIN materia m ON m.idMateria = gm.idMateria "
+      + "JOIN periodo p ON p.idPeriodo = gm.idPeriodo "
+      + "JOIN ciclo_escolar ce ON ce.idCicloEscolar = p.idCicloEscolar "
+      + "JOIN carrera c ON c.idCarrera = p.idCarrera "
+      + "JOIN cuatrimestre cu ON cu.idCuatrimestre = p.idCuatrimestre "
+      + "JOIN grupo g ON g.idGrupo = p.idGrupo ";
 
-    public int getGeneradas() 
-    {
-        return generadas;
-    }
-
-    /**
-     * Genera las calificaciones (en 0) que falten, PERO solo para
-     * combinaciones donde el grado de la materia coincide con el
-     * grado del periodo ACTIVO en el que esta inscrito cada alumno.
-     * Asi, si un alumno esta en un periodo de 9no, jamas se le
-     * generan calificaciones de una materia de 10mo (y viceversa).
-     */
-    public boolean generarFaltantes() {
-
-        String sql
-                = "INSERT INTO calificacion (NL, idMateria, idPeriodo, p1, p2, p3) "
-                + "SELECT a.NL, m.idMateria, a.idPeriodo, 0, 0, 0 "
-                + "FROM alumno a "
-                + "JOIN periodo p ON p.idPeriodo = a.idPeriodo AND p.activo = 1 "
-                + "JOIN materia m ON m.grado = p.grado "
-                + "WHERE NOT EXISTS (\n"
-                + "    SELECT 1 FROM calificacion c \n"
-                + "    WHERE c.NL = a.NL AND c.idMateria = m.idMateria AND c.idPeriodo = a.idPeriodo\n"
-                + ")";
-
-        try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            generadas = ps.executeUpdate();
-
-            return true;
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al GENERAR FALTANTES: " + e.getMessage();
-            e.printStackTrace();
-
-            return false;
-
-        }
-
-    }
-
-    private static final String SELECT_BASE
-            = "SELECT c.idCalificacion, c.NL, c.idMateria, c.idPeriodo, c.p1, c.p2, c.p3, \n"
-            + "       CONCAT(a.nombre,' ',a.apPaterno,' ',IFNULL(a.apMaterno,'')) AS nombreAlumno, \n"
-            + "       m.nombre AS nombreMateria, \n"
-            + "       CONCAT(u.nombre,' ',u.apPaterno,' ',IFNULL(u.apMaterno,'')) AS nombreProfesor, \n"
-            + "       p.nombre AS nombrePeriodo \n"
-            + "FROM calificacion c \n"
-            + "JOIN alumno a  ON a.NL = c.NL \n"
-            + "JOIN materia m ON m.idMateria = c.idMateria \n"
-            + "JOIN periodo p ON p.idPeriodo = c.idPeriodo \n"
-            + "LEFT JOIN usuario u ON u.idUsuario = m.idUsuarioMaestro \n";
-
-    private Calificacion mapear(ResultSet rs) throws SQLException 
-    {
-
+    private Calificacion map(ResultSet rs) throws SQLException {
         Calificacion c = new Calificacion();
-
         c.setIdCalificacion(rs.getInt("idCalificacion"));
         c.setNL(rs.getInt("NL"));
-        c.setIdMateria(rs.getInt("idMateria"));
-        c.setIdPeriodo(rs.getInt("idPeriodo"));
+        c.setIdGrupoMateria(rs.getInt("idGrupoMateria"));
         c.setP1(rs.getDouble("p1"));
         c.setP2(rs.getDouble("p2"));
         c.setP3(rs.getDouble("p3"));
         c.setNombreAlumno(rs.getString("nombreAlumno"));
         c.setNombreMateria(rs.getString("nombreMateria"));
-        c.setNombreProfesor(rs.getString("nombreProfesor"));
-        c.setNombrePeriodo(rs.getString("nombrePeriodo"));
-
+        c.setEtiquetaPeriodo(rs.getString("etiquetaPeriodo"));
         return c;
-
     }
 
-    public Calificaciones listarPorAlumno(int nl) 
-    {
-
-        Calificaciones lista = new Calificaciones();
-
-        String sql = SELECT_BASE + "WHERE c.NL = ? ORDER BY p.idPeriodo DESC, m.idMateria";
-
+    /** Todas las calificaciones (vista admin). */
+    public List<Calificacion> listar() {
+        List<Calificacion> lista = new ArrayList<>();
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
+             PreparedStatement ps = con.prepareStatement(SELECT_BASE + "ORDER BY nombreAlumno, m.nombre");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(map(rs));
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
+        return lista;
+    }
 
+    /** Solo las calificaciones de las clases que imparte ese maestro. */
+    public List<Calificacion> listarPorMaestro(int idUsuarioMaestro) {
+        List<Calificacion> lista = new ArrayList<>();
+        try (Connection con = ConexionMySQL.getConnection();
+             PreparedStatement ps = con.prepareStatement(
+                     SELECT_BASE + "WHERE gm.idUsuarioMaestro = ? ORDER BY nombreAlumno, m.nombre")) {
+            ps.setInt(1, idUsuarioMaestro);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) lista.add(map(rs));
+            }
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
+        return lista;
+    }
+
+    /** Solo las calificaciones de un alumno (vista estudiante). */
+    public List<Calificacion> listarPorAlumno(int nl) {
+        List<Calificacion> lista = new ArrayList<>();
+        try (Connection con = ConexionMySQL.getConnection();
+             PreparedStatement ps = con.prepareStatement(
+                     SELECT_BASE + "WHERE cal.NL = ? ORDER BY etiquetaPeriodo DESC, m.nombre")) {
             ps.setInt(1, nl);
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-
-                while (rs.next()) 
-                {
-                    lista.add(mapear(rs));
-                }
-
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) lista.add(map(rs));
             }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al LISTAR POR ALUMNO: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
         return lista;
-
     }
 
-    /**
-     * Listado completo, opcionalmente filtrado por periodo y/o por
-     * el maestro dueño de la materia (para que un usuario con
-     * rol='maestro' solo vea las calificaciones de SUS materias).
-     * Pasa null en cualquiera de los dos para no filtrar por ese criterio.
-     */
-    public Calificaciones listar(Integer idPeriodo, Integer idUsuarioMaestro) 
-    {
-
-        Calificaciones lista = new Calificaciones();
-
-        String sql = SELECT_BASE + "WHERE 1=1 ";
-        if (idPeriodo != null) 
-        {
-            sql += "AND c.idPeriodo = ? ";
-        }
-        if (idUsuarioMaestro != null) 
-        {
-            sql += "AND m.idUsuarioMaestro = ? ";
-        }
-        sql += "ORDER BY c.NL, m.idMateria";
-
+    public Calificacion buscar(int id) {
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            int idx = 1;
-            if (idPeriodo != null) 
-            {
-                ps.setInt(idx++, idPeriodo);
+             PreparedStatement ps = con.prepareStatement(SELECT_BASE + "WHERE cal.idCalificacion = ?")) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return map(rs);
             }
-            if (idUsuarioMaestro != null) 
-            {
-                ps.setInt(idx++, idUsuarioMaestro);
-            }
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-                while (rs.next()) 
-                {
-                    lista.add(mapear(rs));
-                }
-            }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al LISTAR: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
-        return lista;
-
-    }
-
-    public Calificaciones listar() 
-    {
-        return listar(null, null);
-    }
-
-    public Calificacion buscar(int idCalificacion) 
-    {
-
-        String sql = SELECT_BASE + "WHERE c.idCalificacion = ?";
-
-        try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setInt(1, idCalificacion);
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-
-                if (rs.next()) 
-                {
-                    return mapear(rs);
-                }
-
-            }
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al BUSCAR: " + e.getMessage();
-            e.printStackTrace();
-
-        }
-
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
         return null;
-
     }
 
     /**
-     * Valida que se pueda capturar/editar una calificacion de este
-     * alumno + esta materia, ANTES de tocar la base de datos:
-     *   1) El alumno debe estar en un periodo ACTIVO.
-     *   2) El grado de la materia debe coincidir con el grado del
-     *      periodo del alumno (no se mezclan 9no con 10mo).
-     *   3) Si quien captura es un maestro (no admin), la materia
-     *      debe ser SUYA.
-     * Regresa el idPeriodo a usar si todo esta bien, o null si algo
-     * fallo (y deja el detalle en ultimoError).
+     * Genera las calificaciones faltantes: por cada (alumno inscrito en un
+     * periodo) x (grupo_materia de ese mismo periodo) que todavia no exista.
+     * Reemplaza al viejo boton "Generar registros faltantes".
      */
-    private Integer validarYObtenerPeriodo(Connection con, int nl, int idMateria,
-            Integer idUsuarioMaestroActual, boolean esAdmin) throws SQLException 
-    {
+    public void generarFaltantes() {
+        String sql = "INSERT INTO calificacion (NL, idGrupoMateria) "
+                + "SELECT i.NL, gm.idGrupoMateria "
+                + "FROM inscripcion i "
+                + "JOIN grupo_materia gm ON gm.idPeriodo = i.idPeriodo "
+                + "LEFT JOIN calificacion c ON c.NL = i.NL AND c.idGrupoMateria = gm.idGrupoMateria "
+                + "WHERE c.idCalificacion IS NULL";
+        try (Connection con = ConexionMySQL.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.executeUpdate();
+        } catch (SQLException e) { ultimoError = e.getMessage(); }
+    }
 
-        String sql
-                = "SELECT a.idPeriodo, p.grado AS gradoPeriodo, p.activo, m.grado AS gradoMateria, m.idUsuarioMaestro \n"
-                + "FROM alumno a \n"
-                + "JOIN periodo p ON p.idPeriodo = a.idPeriodo \n"
-                + "JOIN materia m ON m.idMateria = ? \n"
-                + "WHERE a.NL = ?";
+    /**
+     * Guarda un parcial (1, 2 o 3). Si el usuario es maestro (no admin), solo
+     * puede tocar calificaciones de sus propias clases (gm.idUsuarioMaestro).
+     */
+    public boolean guardarParcial(int nl, int idGrupoMateria, int parcial, double valor,
+                                   Integer idUsuarioMaestroActual, boolean esAdmin) {
 
-        try (PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setInt(1, idMateria);
-            ps.setInt(2, nl);
-
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-
-                if (!rs.next()) 
-                {
-                    ultimoError = "No se encontro ese alumno o esa materia.";
-                    return null;
-                }
-
-                int idPeriodo = rs.getInt("idPeriodo");
-                boolean activo = rs.getBoolean("activo");
-                int gradoPeriodo = rs.getInt("gradoPeriodo");
-                int gradoMateria = rs.getInt("gradoMateria");
-                int idUsuarioMaestroMateria = rs.getInt("idUsuarioMaestro");
-                boolean materiaSinMaestro = rs.wasNull();
-
-                if (!activo) 
-                {
-                    ultimoError = "El periodo de este alumno (" + gradoPeriodo + "vo) ya no esta activo. No se pueden capturar calificaciones en un periodo cerrado.";
-                    return null;
-                }
-
-                if (gradoPeriodo != gradoMateria) 
-                {
-                    ultimoError = "Esa materia es de " + gradoMateria + "vo y el alumno esta en un periodo de " + gradoPeriodo + "vo. No se pueden asignar calificaciones de otro grado.";
-                    return null;
-                }
-
-                if (!esAdmin) 
-                {
-                    if (materiaSinMaestro || idUsuarioMaestroActual == null
-                            || idUsuarioMaestroMateria != idUsuarioMaestroActual) 
-                    {
-                        ultimoError = "Esa materia no esta asignada a ti. Solo puedes capturar calificaciones de tus propias materias.";
-                        return null;
+        if (!esAdmin) {
+            String checkSql = "SELECT 1 FROM grupo_materia WHERE idGrupoMateria = ? AND idUsuarioMaestro = ?";
+            try (Connection con = ConexionMySQL.getConnection();
+                 PreparedStatement ps = con.prepareStatement(checkSql)) {
+                ps.setInt(1, idGrupoMateria);
+                ps.setInt(2, idUsuarioMaestroActual == null ? -1 : idUsuarioMaestroActual);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        ultimoError = "No tienes permiso para calificar esta clase.";
+                        return false;
                     }
                 }
-
-                return idPeriodo;
-
-            }
-
+            } catch (SQLException e) { ultimoError = e.getMessage(); return false; }
         }
 
-    }
+        String columna = switch (parcial) {
+            case 1 -> "p1";
+            case 2 -> "p2";
+            case 3 -> "p3";
+            default -> null;
+        };
+        if (columna == null) { ultimoError = "Parcial invalido."; return false; }
 
-    public boolean guardarParcial(int nl, int idMateria, int parcial, double valor,
-            Integer idUsuarioMaestroActual, boolean esAdmin) 
-    {
-
-        String columna;
-
-        switch (parcial)
-        {
-            case 1:
-                columna = "p1";
-                break;
-            case 2:
-                columna = "p2";
-                break;
-            case 3:
-                columna = "p3";
-                break;
-            default:
-                ultimoError = "Parcial invalido: " + parcial;
-                return false;
-        }
-
-        try (Connection con = ConexionMySQL.getConnection()) 
-        {
-
-            Integer idPeriodo = validarYObtenerPeriodo(con, nl, idMateria, idUsuarioMaestroActual, esAdmin);
-
-            if (idPeriodo == null) 
-            {
-                return false;
-            }
-
-            String sqlUpsert
-                    = "INSERT INTO calificacion (NL, idMateria, idPeriodo, p1, p2, p3) VALUES (?,?,?,0,0,0) "
-                    + "ON DUPLICATE KEY UPDATE " + columna + " = VALUES(" + columna + ")";
-
-            try (PreparedStatement psUpsert = con.prepareStatement(sqlUpsert)) 
-            {
-                psUpsert.setInt(1, nl);
-                psUpsert.setInt(2, idMateria);
-                psUpsert.setInt(3, idPeriodo);
-                psUpsert.executeUpdate();
-            }
-
-            String sqlSet = "UPDATE calificacion SET " + columna + " = ? WHERE NL=? AND idMateria=? AND idPeriodo=?";
-
-            try (PreparedStatement psSet = con.prepareStatement(sqlSet)) 
-            {
-                psSet.setDouble(1, valor);
-                psSet.setInt(2, nl);
-                psSet.setInt(3, idMateria);
-                psSet.setInt(4, idPeriodo);
-                psSet.executeUpdate();
-            }
-
-            return true;
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al GUARDAR PARCIAL: " + e.getMessage();
-            e.printStackTrace();
-
-            return false;
-
-        }
-
-    }
-
-    public boolean modificar(int idCalificacion, double p1, double p2, double p3) 
-    {
-
-        String sql = "UPDATE calificacion SET p1=?, p2=?, p3=? WHERE idCalificacion=?";
-
+        String sql = "UPDATE calificacion SET " + columna + " = ? WHERE NL = ? AND idGrupoMateria = ?";
         try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setDouble(1, p1);
-            ps.setDouble(2, p2);
-            ps.setDouble(3, p3);
-            ps.setInt(4, idCalificacion);
-
-            ps.executeUpdate();
-
-            return true;
-
-        } catch (SQLException e) 
-        {
-
-            ultimoError = "Error al MODIFICAR: " + e.getMessage();
-            e.printStackTrace();
-
-            return false;
-
-        }
-
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setDouble(1, valor);
+            ps.setInt(2, nl);
+            ps.setInt(3, idGrupoMateria);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { ultimoError = e.getMessage(); return false; }
     }
-
-    public boolean eliminar(int idCalificacion) 
-    {
-
-        String sql = "DELETE FROM calificacion WHERE idCalificacion=?";
-
-        try (Connection con = ConexionMySQL.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) 
-        {
-
-            ps.setInt(1, idCalificacion);
-
-            int filas = ps.executeUpdate();
-
-            if (filas == 0) 
-            {
-                ultimoError = "No existe esa calificacion.";
-                return false;
-            }
-
-            return true;
-
-        } catch (SQLException e)
-        {
-
-            ultimoError = "Error al ELIMINAR: " + e.getMessage();
-            e.printStackTrace();
-
-            return false;
-
-        }
-
-    }
-
 }

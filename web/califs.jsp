@@ -1,252 +1,86 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-<%@page import="modelos.Calificacion"%>
-<%@page import="modelos.Calificaciones"%>
-<%@page import="modelos.Alumno"%>
-<%@page import="modelos.Alumnos"%>
-<%@page import="modelos.Materia"%>
-<%@page import="modelos.Materias"%>
-<%@page import="modelos.Periodo"%>
-<%@page import="modelos.Periodos"%>
-<%@page import="modelos.Usuario"%>
-
+<%@page import="java.util.List, modelos.Calificacion, modelos.GrupoMateria, modelos.Usuario"%>
 <%
-    Calificacion edit = (Calificacion) request.getAttribute("edit");
-
-    Calificaciones lista = (Calificaciones) request.getAttribute("lista");
-    if (lista == null) { lista = new Calificaciones(); }
-
-    Alumnos alumnos = (Alumnos) request.getAttribute("listaAlumnos");
-    if (alumnos == null) { alumnos = new Alumnos(); }
-
-    Materias materias = (Materias) request.getAttribute("listaMaterias");
-    if (materias == null) { materias = new Materias(); }
-
-    Periodos periodos = (Periodos) request.getAttribute("listaPeriodos");
-    if (periodos == null) { periodos = new Periodos(); }
-
-    Integer idPeriodoFiltro = (Integer) request.getAttribute("idPeriodoFiltro");
-
-    Usuario uSesion = (session != null) ? (Usuario) session.getAttribute("usuario") : null;
-    boolean esMaestro = (uSesion != null && uSesion.isMaestro());
+    Usuario u = (Usuario) session.getAttribute("usuario");
+    String tituloSeccion = "Calificaciones";
+    List<Calificacion> lista = (List<Calificacion>) request.getAttribute("lista");
+    if (lista == null) lista = java.util.Collections.emptyList();
+    List<GrupoMateria> clases = (List<GrupoMateria>) request.getAttribute("listaGrupoMateria");
+    if (clases == null) clases = java.util.Collections.emptyList();
 %>
-
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>BD CON SERVLETS</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Calificaciones - Sistema Escolar</title>
     <link rel="stylesheet" href="estilos.css">
-
 </head>
-
 <body>
+<%@include file="inc_topbar_admin.jspf" %>
+<div class="page-wrap">
+    <a href="PanelAdmin.jsp" class="back-link">&larr; Volver al panel</a>
+    <div class="page-title">Calificaciones (todas)</div>
+    <p class="page-subtitle">Como administrador puedes capturar y consultar calificaciones de cualquier clase.</p>
 
-<div class="nav-bar">
-    <a href="SPanel" class="btn-logout">Mi Panel</a>
-<%
-    if (!esMaestro) {
-%>
-    <a href="SAlumnos" class="btn-logout">Alumnos</a>
-    <a href="SMaterias" class="btn-logout">Materias</a>
-    <a href="SPeriodos" class="btn-logout">Periodos</a>
-<%
-    }
-%>
-    <a href="SCalifs" class="btn-logout">Calificaciones</a>
-<%
-    if (!esMaestro) {
-%>
-    <a href="SLogin" class="btn-logout">Usuarios</a>
-<%
-    }
-%>
-    <a href="SLogin?accion=Logout" class="btn-logout">Cerrar sesión</a>
+    <% if (request.getAttribute("error") != null) { %><div class="alerta alerta-error"><%= request.getAttribute("error") %></div><% } %>
+    <% if (request.getAttribute("mensaje") != null) { %><div class="alerta alerta-exito"><%= request.getAttribute("mensaje") %></div><% } %>
+
+    <div class="card">
+        <div class="card-header"><h3>Capturar un parcial</h3></div>
+        <div class="card-body">
+            <form action="SCalifs" method="post" class="form-grid">
+                <input type="hidden" name="accion" value="Guardar">
+                <div class="campo"><label>NL alumno</label><input type="number" name="tfNL" placeholder="Ej. 12" required></div>
+                <div class="campo" style="flex:1 1 260px;">
+                    <label>Clase</label>
+                    <select name="tfIdGrupoMateria" required>
+                        <% for (GrupoMateria gm : clases) { %>
+                        <option value="<%= gm.getIdGrupoMateria() %>"><%= gm.getNombreMateria() %> - <%= gm.getEtiquetaPeriodo() %></option>
+                        <% } %>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label>Parcial</label>
+                    <select name="tfParcial" required>
+                        <option value="1">Parcial 1</option>
+                        <option value="2">Parcial 2</option>
+                        <option value="3">Parcial 3</option>
+                    </select>
+                </div>
+                <div class="campo"><label>Calificacion</label><input type="number" step="0.1" min="0" max="10" name="tfCalificacion" placeholder="0 - 10" required></div>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Todas las calificaciones</h3>
+            <span class="contador"><%= lista != null ? lista.size() : 0 %> registros</span>
+        </div>
+        <div class="card-body tabla-wrap">
+            <table id="tablaCalifsAdmin">
+                <thead><tr><th>Alumno</th><th>Materia</th><th>Periodo</th><th>P1</th><th>P2</th><th>P3</th><th>Promedio</th></tr></thead>
+                <tbody>
+                    <% if (lista != null) for (Calificacion c : lista) { %>
+                    <tr>
+                        <td data-label="Alumno"><%= c.getNombreAlumno() %></td>
+                        <td data-label="Materia"><%= c.getNombreMateria() %></td>
+                        <td data-label="Periodo"><%= c.getEtiquetaPeriodo() %></td>
+                        <td data-label="P1"><%= c.getP1() %></td>
+                        <td data-label="P2"><%= c.getP2() %></td>
+                        <td data-label="P3"><%= c.getP3() %></td>
+                        <td data-label="Promedio" class="promedio"><%= String.format("%.2f", c.getPromedio()) %></td>
+                    </tr>
+                    <% } %>
+                </tbody>
+            </table>
+            <% if (lista == null || lista.isEmpty()) { %><div class="vacio">No hay calificaciones capturadas todavia.</div><% } %>
+        </div>
+    </div>
 </div>
-
-<div id="form_registro">
-<%
-    if (esMaestro) {
-%>
-    <p style="max-width:1200px;margin:0 auto 10px auto;font-size:13px;color:#555;">
-        Solo ves tus propias materias. Solo puedes capturar calificaciones de alumnos que
-        estén en un periodo <strong>activo</strong> cuyo grado coincida con el de la materia.
-    </p>
-<%
-    }
-
-    if (materias.getSize() == 0) {
-%>
-    <p style="max-width:1200px;margin:0 auto 10px auto;font-size:13px;color:#b3261e;">
-        <% if (esMaestro) { %>Todavía no tienes ninguna materia asignada. Pídele al admin que te asigne una en la sección de Materias.<% } else { %>Todavía no hay materias registradas.<% } %>
-    </p>
-<%
-    }
-%>
-
-    <h2>Capturar / actualizar calificación</h2>
-
-    <form method="post" action="SCalifs" class="form-calificacion">
-
-        <input type="hidden" name="accion" value="Guardar">
-
-        <select name="tfNL" id="selAlumno" required>
-            <option value="" disabled <%= (edit == null) ? "selected" : "" %>>Alumno...</option>
-<%
-    for (Alumno a : alumnos.getList()) {
-%>
-            <option value="<%= a.getNL() %>" <%= (edit != null && edit.getNL() == a.getNL()) ? "selected" : "" %>>
-                <%= a.getNombreCompleto() %> - <%= a.getNombrePeriodo() %>
-            </option>
-<%
-    }
-%>
-        </select>
-
-        <select name="tfIdMateria" id="selMateria" required>
-            <option value="" disabled <%= (edit == null) ? "selected" : "" %>>Materia...</option>
-<%
-    for (Materia m : materias.getList()) {
-%>
-            <option value="<%= m.getIdMateria() %>" <%= (edit != null && edit.getIdMateria() == m.getIdMateria()) ? "selected" : "" %>>
-                <%= m.getNombre() %> (<%= m.getGradoTexto() %>)
-            </option>
-<%
-    }
-%>
-        </select>
-
-        <select name="tfParcial" id="selParcial" required>
-            <option value="1">Parcial 1</option>
-            <option value="2">Parcial 2</option>
-            <option value="3">Parcial 3</option>
-        </select>
-
-        <input type="number" step="0.01" min="0" max="10" name="tfCalificacion" id="tfCalificacion" placeholder="Calificación" required>
-
-        <input type="submit" value="Guardar calificación">
-
-    </form>
-
-</div>
-
-<script>
-    const calificacionesMapa = 
-            {
-<%
-    boolean primero = true;
-    for (Calificacion c : lista.getList()) 
-    {
-        if (!primero) 
-        {
-%>,
-<%
-        }
-        primero = false;
-%>
-        "<%= c.getNL() %>_<%= c.getIdMateria() %>": { p1: <%= c.getP1() %>, p2: <%= c.getP2() %>, p3: <%= c.getP3() %> }
-<%
-    }
-%>
-    };
-
-    function autocompletarParcial() 
-    {
-        const nl = document.getElementById('selAlumno').value;
-        const idMateria = document.getElementById('selMateria').value;
-        const parcial = document.getElementById('selParcial').value;
-        const campo = document.getElementById('tfCalificacion');
-
-        if (!nl || !idMateria || !parcial) 
-        {
-            return;
-        }
-
-        const datos = calificacionesMapa[nl + '_' + idMateria];
-
-        if (!datos) 
-        {
-            campo.value = '';
-            return;
-        }
-
-        if (parcial === '1') 
-        {
-            campo.value = datos.p1;
-        } else if (parcial === '2') 
-        {
-            campo.value = datos.p2;
-        } else {
-            campo.value = datos.p3;
-        }
-    }
-
-    document.getElementById('selAlumno').addEventListener('change', autocompletarParcial);
-    document.getElementById('selMateria').addEventListener('change', autocompletarParcial);
-    document.getElementById('selParcial').addEventListener('change', autocompletarParcial);
-
-<%
-    if (edit != null)
-    {
-%>
-    autocompletarParcial();
-<%
-    }
-%>
-</script>
-
-<%
-    String mensaje = (String) request.getAttribute("mensaje");
-    if (mensaje != null) 
-    {
-%>
-<div style="max-width:1200px;margin:0 auto 18px auto;background:#e7f7ee;border:1px solid #b7e4c7;color:#1e7a44;padding:14px 18px;border-radius:8px;font-size:13.5px;">
-    <%= mensaje %>
-</div>
-<%
-    }
-%>
-
-<%
-    String error = (String) request.getAttribute("error");
-    if (error != null) 
-    {
-%>
-<div style="max-width:1200px;margin:0 auto 18px auto;background:#fdecea;border:1px solid #f5c2c0;color:#b3261e;padding:14px 18px;border-radius:8px;font-size:13.5px;">
-    <strong>Error:</strong> <%= error %>
-</div>
-<%
-    }
-%>
-
-<div style="max-width:1200px;margin:0 auto 14px auto;">
-    <form method="get" action="SCalifs" style="display:flex;gap:10px;align-items:center;">
-        <label for="verPeriodo" style="font-size:13.5px;">Ver periodo:</label>
-        <select name="verPeriodo" id="verPeriodo" onchange="this.form.submit()">
-            <option value="">Todos los periodos</option>
-<%
-    for (Periodo p : periodos.getList()) {
-        boolean seleccionado = (idPeriodoFiltro != null && idPeriodoFiltro == p.getIdPeriodo());
-%>
-            <option value="<%= p.getIdPeriodo() %>" <%= seleccionado ? "selected" : "" %>>
-                <%= p.getNombre() %><%= p.isActivo() ? "" : " (cerrado)" %>
-            </option>
-<%
-    }
-%>
-        </select>
-    </form>
-</div>
-
-<h2>Lista de Calificaciones</h2>
-
-<%= lista.mostrar() %>
-
 <script src="paginacion.js"></script>
-<script>activarPaginacion('tablaCalificaciones', 10);</script>
-
-<script src="index.js"></script>
-
+<script>activarPaginacion('tablaCalifsAdmin', 15);</script>
 </body>
 </html>

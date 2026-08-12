@@ -1,0 +1,16 @@
+CORRECCION DE NAVEGACION Y ERROR HTTP 500
+
+El error se producia porque el PanelAdmin abria directamente los JSP (catalogos.jsp, periodo.jsp, materia.jsp, etc.). Esos JSP esperan listas que los Servlets deben cargar primero mediante request.setAttribute().
+
+Ahora las tarjetas del PanelAdmin apuntan a sus Servlets:
+- Usuarios -> SLogin
+- Alumnos -> SAlumnos
+- Catalogos -> SCatalogos
+- Periodos -> SPeriodos
+- Materias -> SMaterias
+- Clases -> SGrupoMateria
+- Calificaciones -> SCalifs
+
+Ademas, los JSP fueron hechos null-safe y los bloques catch de SGrupoMateria/SCalifs ahora vuelven a cargar todos los atributos necesarios.
+
+Ejecuta con NetBeans + Tomcat como antes y abre la raiz del proyecto; SIndex envia a SPanel.

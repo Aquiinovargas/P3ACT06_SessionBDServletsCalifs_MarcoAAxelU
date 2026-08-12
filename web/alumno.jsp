@@ -1,115 +1,92 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-<%@page import="modelos.Alumno"%>
-<%@page import="modelos.Alumnos"%>
-<%@page import="modelos.Periodo"%>
-<%@page import="modelos.Periodos"%>
-<%@page import="dao.DaoAlumno"%>
-
-<%!
-    DaoAlumno dao = new DaoAlumno();
-    Alumno edit = null;
-%>
-
+<%@page import="java.util.List, modelos.Alumno, modelos.Carrera, modelos.Usuario"%>
 <%
-    edit = null;
-
-    if (request.getAttribute("edit") != null) 
-    {
-        edit = (Alumno) request.getAttribute("edit");
-    }
-
-    Alumnos lista = dao.listar();
-
-    Periodos periodos = (Periodos) request.getAttribute("listaPeriodos");
-    if (periodos == null) 
-    {
-        periodos = new Periodos();
-    }
+    Usuario u = (Usuario) session.getAttribute("usuario");
+    String tituloSeccion = "Alumnos";
+    List<Alumno> lista = (List<Alumno>) request.getAttribute("lista");
+    if (lista == null) lista = java.util.Collections.emptyList();
+    List<Carrera> carreras = (List<Carrera>) request.getAttribute("listaCarreras");
+    if (carreras == null) carreras = java.util.Collections.emptyList();
+    Alumno edit = (Alumno) request.getAttribute("edit");
 %>
-
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>BD CON SERVLETS</title>
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alumnos - Sistema Escolar</title>
     <link rel="stylesheet" href="estilos.css">
-
 </head>
-
 <body>
+<%@include file="inc_topbar_admin.jspf" %>
+<div class="page-wrap">
+    <a href="PanelAdmin.jsp" class="back-link">&larr; Volver al panel</a>
+    <div class="page-title">Alumnos</div>
+    <p class="page-subtitle">Alta, edicion y baja de alumnos por carrera.</p>
 
-<div class="nav-bar">
-    <a href="SPanel" class="btn-logout">Mi Panel</a>
-    <a href="SAlumnos" class="btn-logout">Alumnos</a>
-    <a href="SMaterias" class="btn-logout">Materias</a>
-    <a href="SPeriodos" class="btn-logout">Periodos</a>
-    <a href="SCalifs" class="btn-logout">Calificaciones</a>
-    <a href="SLogin" class="btn-logout">Usuarios</a>
-    <a href="SLogin?accion=Logout" class="btn-logout">Cerrar sesión</a>
+    <% if (request.getAttribute("error") != null) { %><div class="alerta alerta-error"><%= request.getAttribute("error") %></div><% } %>
+
+    <div class="card">
+        <div class="card-header"><h3><%= edit != null ? "Editar alumno" : "Nuevo alumno" %></h3></div>
+        <div class="card-body">
+            <form action="SAlumnos" method="post" class="form-grid">
+                <input type="hidden" name="accion" value="<%= edit != null ? "Modificar" : "Agregar" %>">
+                <% if (edit != null) { %><input type="hidden" name="tfId" value="<%= edit.getNL() %>"><% } %>
+                <div class="campo">
+                    <label>NL</label>
+                    <input type="number" name="tfNL" value="<%= edit != null ? edit.getNL() : "" %>" <%= edit != null ? "readonly" : "required" %>>
+                </div>
+                <div class="campo"><label>Nombre</label><input type="text" name="tfNombre" value="<%= edit != null ? edit.getNombre() : "" %>" required></div>
+                <div class="campo"><label>Ap. paterno</label><input type="text" name="tfPaterno" value="<%= edit != null ? edit.getApPaterno() : "" %>" required></div>
+                <div class="campo"><label>Ap. materno</label><input type="text" name="tfMaterno" value="<%= edit != null && edit.getApMaterno() != null ? edit.getApMaterno() : "" %>"></div>
+                <div class="campo"><label>Email</label><input type="email" name="tfEmail" value="<%= edit != null && edit.getEmail() != null ? edit.getEmail() : "" %>"></div>
+                <div class="campo">
+                    <label>Carrera</label>
+                    <select name="tfIdCarrera" required>
+                        <% for (Carrera c : carreras) { %>
+                        <option value="<%= c.getIdCarrera() %>" <%= (edit != null && edit.getIdCarrera() == c.getIdCarrera()) ? "selected" : "" %>><%= c.getNombre() %></option>
+                        <% } %>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary"><%= edit != null ? "Guardar" : "Agregar" %></button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Lista de alumnos</h3>
+            <span class="contador"><%= lista != null ? lista.size() : 0 %> alumnos</span>
+        </div>
+        <div class="card-body tabla-wrap">
+            <table id="tablaAlumnos">
+                <thead><tr><th>NL</th><th>Nombre</th><th>Carrera</th><th>Email</th><th>Acciones</th></tr></thead>
+                <tbody>
+                    <% if (lista != null) for (Alumno a : lista) { %>
+                    <tr>
+                        <td data-label="NL"><%= a.getNL() %></td>
+                        <td data-label="Nombre"><%= a.getNombreCompleto() %></td>
+                        <td data-label="Carrera"><%= a.getNombreCarrera() %></td>
+                        <td data-label="Email"><%= a.getEmail() %></td>
+                        <td data-label="Acciones">
+                            <div class="celda-acciones">
+                                <a href="SAlumnos?accion=Editar&tfId=<%= a.getNL() %>" class="btn btn-warning btn-sm">Editar</a>
+                                <form action="SAlumnos" method="post" onsubmit="return confirm('¿Eliminar este alumno?');">
+                                    <input type="hidden" name="accion" value="Eliminar">
+                                    <input type="hidden" name="tfId" value="<%= a.getNL() %>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <% } %>
+                </tbody>
+            </table>
+            <% if (lista == null || lista.isEmpty()) { %><div class="vacio">No hay alumnos registrados todavia.</div><% } %>
+        </div>
+    </div>
 </div>
-
-<div id="form_registro">
-
-    <h2><%= (edit != null) ? "Modificar alumno" : "Registro de alumno" %></h2>
-
-    <form method="post" action="SAlumnos">
-
-        <input type="hidden" name="accion" id="accion" value="<%= (edit != null) ? "Modificar" : "Agregar" %>">
-
-        <input type="hidden" name="tfNLold" id="tfNLold" value="<%= (edit != null) ? edit.getNL() : "" %>">
-
-        <input type="text" name="tfNL" id="tfNL" value="<%= (edit != null) ? edit.getNL() : "" %>" placeholder="Numero de Lista" <%= (edit != null) ? "readonly" : "" %> required>
-
-        <input type="text" name="tfNombre" id="tfNombre" value="<%= (edit != null) ? edit.getNombre() : "" %>" placeholder="Nombre" required>
-
-        <input type="text" name="tfPaterno" id="tfPaterno" value="<%= (edit != null) ? edit.getApPaterno() : "" %>" placeholder="Apellido Paterno" required>
-
-        <input type="text" name="tfMaterno" id="tfMaterno" value="<%= (edit != null) ? edit.getApMaterno() : "" %>" placeholder="Apellido Materno">
-
-        <label style="display:block;margin:10px 0 4px;">Periodo (grado + grupo + año)</label>
-        <select name="tfIdPeriodo" id="tfIdPeriodo" required>
-            <option value="" disabled <%= (edit == null) ? "selected" : "" %>>Periodo...</option>
-<%
-    for (Periodo p : periodos.getList()) {
-%>
-            <option value="<%= p.getIdPeriodo() %>" <%= (edit != null && edit.getIdPeriodo() == p.getIdPeriodo()) ? "selected" : "" %>>
-                <%= p.getNombre() %><%= p.isActivo() ? "" : " (cerrado)" %>
-            </option>
-<%
-    }
-%>
-        </select>
-
-        <input type="email" name="tfEmail" id="tfEmail" value="<%= (edit != null) ? edit.getEmail() : "" %>" placeholder="Correo del alumno">
-
-        <input type="submit" id="btnAccion" value="<%= (edit != null) ? "Modificar" : "Agregar" %>">
-
-    </form>
-
-</div>
-
-<h2>Lista de Alumnos</h2>
-
-<%
-    String error = (String) request.getAttribute("error");
-    if (error != null) 
-    {
-%>
-<div style="max-width:1100px;margin:0 auto 18px auto;background:#fdecea;border:1px solid #f5c2c0;color:#b3261e;padding:14px 18px;border-radius:8px;font-size:13.5px;">
-    <strong>Error:</strong> <%= error %>
-</div>
-<%
-    }
-%>
-
-<%= lista.mostrar() %>
-
 <script src="paginacion.js"></script>
 <script>activarPaginacion('tablaAlumnos', 10);</script>
-
-<script src="index.js"></script>
-
 </body>
 </html>
